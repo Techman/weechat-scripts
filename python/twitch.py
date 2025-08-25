@@ -35,6 +35,9 @@
 # plugins.var.python.twitch.token (default: "")
 #
 # # History:
+# 2025-08-25, Techman
+#     v1.2: changed user id and game id caches to be actual caches
+#
 # 2025-05-31, Techman
 #     v1.1: added logger tags to messages
 #
@@ -68,10 +71,9 @@
 #     v0.1: script added to weechat.org
 
 
-
 SCRIPT_NAME = "twitch"
 SCRIPT_AUTHOR = "mumixam"
-SCRIPT_VERSION = "1.1.0"
+SCRIPT_VERSION = "1.2.0"
 SCRIPT_LICENSE = "GPL3"
 SCRIPT_DESC = "twitch.tv Chat Integration"
 OPTIONS={
@@ -84,12 +86,13 @@ OPTIONS={
     'token': ('', 'Twitch User Token')
 }
 
-import ast
 import json
 import string
 import time
 from calendar import timegm
 from datetime import datetime, timedelta
+
+from cachetools import TTLCache
 
 import weechat
 
@@ -105,8 +108,8 @@ curlopt = {
 }
 
 
-gameid_cache = {}
-uid_cache = {}
+gameid_cache = TTLCache(maxsize=50, ttl=timedelta(hours=12), timer=datetime.now)
+uid_cache = TTLCache(maxsize=1000, ttl=timedelta(hours=12), timer=datetime.now)
 
 def days_hours_minutes(td):
     age = ''
@@ -241,7 +244,6 @@ def stream_api(data, command, rc, stdout, stderr):
     return weechat.WEECHAT_RC_OK
 
 
-
 def game_api(data, command, rc, stdout, stderr):
     try:
         jsonDict = json.loads(stdout.strip())
@@ -266,7 +268,6 @@ def game_api(data, command, rc, stdout, stderr):
         weechat.buffer_set(data, "title", new_title)
         gameid_cache[id] = name
     return weechat.WEECHAT_RC_OK
-
 
 
 def channel_api(data, command, rc, stdout, stderr):
